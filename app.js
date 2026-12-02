@@ -24,23 +24,21 @@ const User = require("./models/user.js");
 
 // const MONGO_URL = "mongodb://127.0.0.1:27017/StayNovaaa";
 const DB_URL = process.env.ATLASDB_URL;
-if (!DB_URL) {
-  console.error("FATAL: ATLASDB_URL environment variable is not set.");
-  process.exit(1);
-}
-
-main()
-  .then(() => {
-    console.log("connected to DB");
-  })
-  .catch((err) => {
-    console.error("MongoDB connection error:", err);
-    process.exit(1);
-  });
 
 async function main() {
-  // await mongoose.connect(MONGO_URL);
   await mongoose.connect(DB_URL);
+}
+
+if (DB_URL) {
+  main()
+    .then(() => {
+      console.log("connected to DB");
+    })
+    .catch((err) => {
+      console.error("MongoDB connection error:", err);
+    });
+} else {
+  console.log("ATLASDB_URL not set — running in database-free demo mode.");
 }
 
 const port = process.env.PORT || 8080;
@@ -58,19 +56,7 @@ app.use(express.static(path.join(__dirname, "/public/")));
 
 const sessionSecret = process.env.SECRET || "staynovaaa_fallback_secret";
 
-const store = MongoStore.create({
-  mongoUrl: DB_URL,
-  crypto: {
-    secret: sessionSecret,
-  },
-  touchAfter: 24 * 3600,
-});
-store.on("error", (err) => {
-  console.log("ERROR in MONGO SESSION STORE", err);
-});
-
 const sessionOptions = {
-  store,
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
@@ -79,6 +65,20 @@ const sessionOptions = {
     httpOnly: true,
   },
 };
+
+if (DB_URL) {
+  const store = MongoStore.create({
+    mongoUrl: DB_URL,
+    crypto: {
+      secret: sessionSecret,
+    },
+    touchAfter: 24 * 3600,
+  });
+  store.on("error", (err) => {
+    console.log("ERROR in MONGO SESSION STORE", err);
+  });
+  sessionOptions.store = store;
+}
 
 // app.get("/", (req, res) => {
 //   res.send("Hi, I am root");

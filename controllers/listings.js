@@ -1,5 +1,12 @@
 const Listing = require("../models/listing");
 const mbxGeocoding = require("@mapbox/mapbox-sdk/services/geocoding");
+const {
+  isDbConnected,
+  getAllListings,
+  getListingById,
+  filterListingsByCategory,
+  searchListings,
+} = require("../utils/demoStore");
 
 function getGeocodingClient() {
   const mapToken = process.env.MAP_TOKEN;
@@ -13,6 +20,9 @@ function getGeocodingClient() {
 }
 
 module.exports.index = async (req, res, next) => {
+  if (!isDbConnected()) {
+    return res.render("listings/index.ejs", { allListing: getAllListings() });
+  }
   let allListing = await Listing.find().sort({ _id: -1 });
   res.render("listings/index.ejs", { allListing });
 };
@@ -22,6 +32,10 @@ module.exports.renderNewForm = (req, res) => {
 };
 
 module.exports.createListing = async (req, res, next) => {
+  if (!isDbConnected()) {
+    req.flash("error", "Database is not connected (running in demo mode).");
+    return res.redirect("/listings");
+  }
   let geometry = { type: "Point", coordinates: [77.209, 28.6139] };
   const geocodingClient = getGeocodingClient();
   if (geocodingClient) {
@@ -56,6 +70,14 @@ module.exports.createListing = async (req, res, next) => {
 
 module.exports.showListing = async (req, res, next) => {
   let { id } = req.params;
+  if (!isDbConnected()) {
+    const listing = getListingById(id);
+    if (!listing) {
+      req.flash("error", "Listing you requested for does not exist!");
+      return res.redirect("/listings");
+    }
+    return res.render("listings/show.ejs", { listing });
+  }
   let listing = await Listing.findById(id)
     .populate({ path: "reviews", populate: { path: "author" } })
     .populate("owner");
@@ -125,6 +147,28 @@ module.exports.destroyListing = async (req, res, next) => {
 
 module.exports.filter = async (req, res, next) => {
   let { id } = req.params;
+  if (!isDbConnected()) {
+    const allListing = filterListingsByCategory(id);
+    if (allListing.length != 0) {
+      res.locals.success = `Listings Find by ${id}`;
+      return res.render("listings/index.ejs", { allListing });
+    }
+    req.flash("error", "Listings is not here !!!");
+    return res.redirect("/listings");
+  }
+  const intValue = parseInt(element, 10); // 10 for decimal return - int ya NaN
+  const intDec = Number.isInteger(intValue); // check intValue is Number & Not Number return - true ya false
+
+  if (!isDbConnected()) {
+    const { results, label } = searchListings(element, intValue, intDec);
+    if (results.length) {
+      res.locals.success = `Listings searched by ${label}`;
+      return res.render("listings/index.ejs", { allListing: results });
+    }
+    req.flash("error", "Listings is not here !!!");
+    return res.redirect("/listings");
+  }
+
   let allListing = await Listing.find({ category: { $all: [id] } });
   console.log(allListing);
   if (allListing.length != 0) {
@@ -161,6 +205,19 @@ module.exports.search = async (req, res) => {
     flag = data[index] == " ";
   }
   console.log(element);
+
+  const intValue = parseInt(element, 10); // 10 for decimal return - int ya NaN
+  const intDec = Number.isInteger(intValue); // check intValue is Number & Not Number return - true ya false
+
+  if (!isDbConnected()) {
+    const { results, label } = searchListings(element, intValue, intDec);
+    if (results.length) {
+      res.locals.success = `Listings searched by ${label}`;
+      return res.render("listings/index.ejs", { allListing: results });
+    }
+    req.flash("error", "Listings is not here !!!");
+    return res.redirect("/listings");
+  }
 
   let allListing = await Listing.find({
     title: { $regex: element, $options: "i" },
@@ -200,9 +257,6 @@ module.exports.search = async (req, res) => {
       return;
     }
   }
-  const intValue = parseInt(element, 10); // 10 for decimal return - int ya NaN
-  const intDec = Number.isInteger(intValue); // check intValue is Number & Not Number return - true ya false
-
   if (allListing.length == 0 && intDec) {
     allListing = await Listing.find({ price: { $lte: intValue } }).sort({
       price: 1,

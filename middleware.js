@@ -155,7 +155,13 @@ module.exports.isProfileOwner = async (req, res, next) => {
   }
 };
 
+const { isDbConnected } = require("./utils/demoStore.js");
+
 module.exports.varifyEmail = async (req, res, next) => {
+  if (!isDbConnected()) {
+    req.flash("error", "Database is not connected (running in demo mode).");
+    return res.redirect("/signup");
+  }
   let existingUser = await User.find({ email: `${req.body.email}` });
   if (existingUser.length == 0) {
     return next();

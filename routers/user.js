@@ -24,10 +24,21 @@ router
   .get(userController.renderSignupForm) //signup-----------
   .post(varifyEmail, validateUser, wrapAsync(userController.signUser));
 
+const { isDbConnected } = require("../utils/demoStore");
+
+function requireDbForAuth(req, res, next) {
+  if (!isDbConnected()) {
+    req.flash("error", "Database is not connected (running in demo mode).");
+    return res.redirect("/login");
+  }
+  next();
+}
+
 router
   .route("/login")
   .get(userController.renderLoginForm) //login----------
   .post(
+    requireDbForAuth,
     saveRedirectUrl,
     passport.authenticate("local", {
       failureRedirect: "/login",
