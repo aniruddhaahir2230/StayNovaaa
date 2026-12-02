@@ -1,9 +1,29 @@
-.imgAirbnb {
-    margin-top: 3px;
-    margin-left: .75rem;
-    height: 2rem;
-    width: 6.2rem;
-    filter: contrast(2);
+.brand-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 2px;
+    margin-left: 0.75rem;
+    color: #fe424d;
+    text-decoration: none;
+}
+
+.brand-logo:hover {
+    color: #fe424d;
+}
+
+.brand-icon {
+    width: 1.9rem;
+    height: 1.9rem;
+    flex-shrink: 0;
+}
+
+.brand-text {
+    font-family: "Plus Jakarta Sans", "Poppins", sans-serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
 }
 
 .nav-box {

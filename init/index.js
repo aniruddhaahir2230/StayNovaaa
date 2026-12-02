@@ -5,7 +5,7 @@ const mongoose = require("mongoose");
 const initData = require("./data.js");
 const Listing = require("../models/listing.js");
 
-// const MONGO_URL = "mongodb://127.0.0.1:27017/Airbnb";
+// const MONGO_URL = "mongodb://127.0.0.1:27017/StayNovaaa";
 const DB_URL = process.env.ATLASDB_URL;
 main()
   .then(() => {
@@ -55,5 +55,6 @@ const initDB = async () => {
   }));
   await Listing.insertMany(initData.data);
   console.log("data was initialized");
+  await mongoose.disconnect();
 };
 initDB();

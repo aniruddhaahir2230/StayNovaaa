@@ -19,6 +19,14 @@ module.exports.createListing = async (req, res, next) => {
       limit: 1,
     })
     .send();
+  if (!response.body.features || response.body.features.length === 0) {
+    req.flash("error", "Could not find coordinates for that location.");
+    return res.redirect("/listings/new");
+  }
+  if (!req.file) {
+    req.flash("error", "Please upload a listing image.");
+    return res.redirect("/listings/new");
+  }
   let url = req.file.path;
   let filename = req.file.filename;
   const newListing = new Listing(req.body.listing);
@@ -38,21 +46,20 @@ module.exports.showListing = async (req, res, next) => {
 
   if (!listing) {
     req.flash("error", "Listing you requested for does not exist!");
-    res.redirect("/listings");
+    return res.redirect("/listings");
   }
-  console.log(listing);
   res.render("listings/show.ejs", { listing });
 };
 
 module.exports.renderEditForm = async (req, res, next) => {
   let { id } = req.params;
   let listing = await Listing.findById(id);
-  let originalImage = listing.image.url;
-  originalImage = originalImage.replace("/upload", "/upload/w_200,h_150");
   if (!listing) {
     req.flash("error", "Listing you requested for does not exist!");
-    res.redirect("/listings");
+    return res.redirect("/listings");
   }
+  let originalImage = listing.image && listing.image.url ? listing.image.url : "";
+  originalImage = originalImage.replace("/upload", "/upload/w_200,h_150");
   res.render("listings/edit.ejs", { listing, originalImage });
 };
 
@@ -66,16 +73,20 @@ module.exports.updateListing = async (req, res, next) => {
     .send();
   let updateListing = req.body.listing;
   let listing = await Listing.findByIdAndUpdate(id, updateListing);
+  if (!listing) {
+    req.flash("error", "Listing you requested for does not exist!");
+    return res.redirect("/listings");
+  }
 
-  listing.geometry = response.body.features[0].geometry;
-  await listing.save();
-
+  if (response.body.features && response.body.features.length > 0) {
+    listing.geometry = response.body.features[0].geometry;
+  }
   if (typeof req.file != "undefined") {
     let url = req.file.path;
     let filename = req.file.filename;
     listing.image = { url, filename };
-    await listing.save();
   }
+  await listing.save();
   req.flash("success", "Listing Updated!");
   res.redirect(`/listings/${id}`);
 };
@@ -103,17 +114,15 @@ module.exports.filter = async (req, res, next) => {
 };
 
 module.exports.filterbtn = (req, res, next) => {
-  res.render("listings/filterbtn.ejs");
+  res.render("includes/filterbtn.ejs");
 };
 
 module.exports.search = async (req, res) => {
-  console.log(req.query.q);
-  let input = req.query.q.trim().replace(/\s+/g, " "); // remove start and end space and middle space remove and middle add one space------
-  console.log(input);
+  let input = (req.query.q || "").trim().replace(/\s+/g, " "); // remove start and end space and middle space remove and middle add one space------
   if (input == "" || input == " ") {
     //search value empty
     req.flash("error", "Search value empty !!!");
-    res.redirect("/listings");
+    return res.redirect("/listings");
   }
 
   // convert every word 1st latter capital and other small---------------
@@ -159,7 +168,7 @@ module.exports.search = async (req, res) => {
     }
   }
   if (allListing.length == 0) {
-    let allListing = await Listing.find({
+    allListing = await Listing.find({
       location: { $regex: element, $options: "i" },
     }).sort({ _id: -1 });
     if (allListing.length != 0) {
@@ -172,11 +181,11 @@ module.exports.search = async (req, res) => {
   const intDec = Number.isInteger(intValue); // check intValue is Number & Not Number return - true ya false
 
   if (allListing.length == 0 && intDec) {
-    allListing = await Listing.find({ price: { $lte: element } }).sort({
+    allListing = await Listing.find({ price: { $lte: intValue } }).sort({
       price: 1,
     });
     if (allListing.length != 0) {
-      res.locals.success = `Listings searched for less than Rs ${element}`;
+      res.locals.success = `Listings searched for less than Rs ${intValue}`;
       res.render("listings/index.ejs", { allListing });
       return;
     }

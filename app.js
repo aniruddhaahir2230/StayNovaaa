@@ -22,23 +22,33 @@ const passport = require("passport");
 const LocalStrategy = require("passport-local");
 const User = require("./models/user.js");
 
-// const MONGO_URL = "mongodb://127.0.0.1:27017/Airbnb";
+// const MONGO_URL = "mongodb://127.0.0.1:27017/StayNovaaa";
 const DB_URL = process.env.ATLASDB_URL;
+if (!DB_URL) {
+  console.error("FATAL: ATLASDB_URL environment variable is not set.");
+  process.exit(1);
+}
+
 main()
   .then(() => {
     console.log("connected to DB");
   })
-  .catch((err) => console.log(err));
+  .catch((err) => {
+    console.error("MongoDB connection error:", err);
+    process.exit(1);
+  });
 
 async function main() {
   // await mongoose.connect(MONGO_URL);
   await mongoose.connect(DB_URL);
 }
 
-app.listen(8080, () => {
-  console.log("server is listening to port 8080");
+const port = process.env.PORT || 8080;
+app.listen(port, () => {
+  console.log(`server is listening to port ${port}`);
 });
 
+app.set("trust proxy", 1);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 app.use(express.urlencoded({ extended: true }));
@@ -46,24 +56,25 @@ app.use(methodOverride("_method"));
 app.engine("ejs", ejsMate);
 app.use(express.static(path.join(__dirname, "/public/")));
 
+const sessionSecret = process.env.SECRET || "staynovaaa_fallback_secret";
+
 const store = MongoStore.create({
   mongoUrl: DB_URL,
   crypto: {
-    secret: process.env.SECRET,
+    secret: sessionSecret,
   },
   touchAfter: 24 * 3600,
 });
-store.on("error", () => {
-  console.log("ERROR in MONGO SESSION STORE");
+store.on("error", (err) => {
+  console.log("ERROR in MONGO SESSION STORE", err);
 });
 
 const sessionOptions = {
   store,
-  secret: process.env.SECRET,
+  secret: sessionSecret,
   resave: false,
-  saveUninitialized: true,
+  saveUninitialized: false,
   cookie: {
-    expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
     maxAge: 7 * 24 * 60 * 60 * 1000,
     httpOnly: true,
   },
@@ -89,7 +100,7 @@ app.use((req, res, next) => {
   res.locals.currUser = req.user;
   console.log("<<========================START========================>>");
   console.log(`rawheaders:- ${req.get("rawHeaders")}`);
-  console.log(`rawheaders:- ${req.rawHeaders.slice(";").join("     ")}`);
+  console.log(`rawheaders:- ${Array.isArray(req.rawHeaders) ? req.rawHeaders.join("     ") : ""}`);
   console.log(`Country name:- ${req.get("cf-ipcountry")}`);
   console.log(`Referar name:- ${req.get("referer")}`);
   console.log(`Use site name:- ${req.get("sec-ch-ua")}`);

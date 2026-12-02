@@ -4,7 +4,13 @@
   <div id="nav-main">
     <div id="nav-main-bar">
       <div class="nav-icon">
-        <a href="/listings"><img class="imgAirbnb" src="/Icon/name-logo.png" alt="Airbnb"></a>
+        <a href="/listings" class="brand-logo" aria-label="StayNovaaa">
+          <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <path d="M16 3L3 14.5H6.5V27.5H13.5V20H18.5V27.5H25.5V14.5H29L16 3Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M16 9.5L17.2 12.8L20.5 14L17.2 15.2L16 18.5L14.8 15.2L11.5 14L14.8 12.8L16 9.5Z" fill="currentColor"/>
+          </svg>
+          <span class="brand-text">StayNovaaa</span>
+        </a>
       </div>
       <div class="nav-search nav-hover nav-search-search">
         <form class="d-flex needs-validation" role="search" action="/listings/search" method="get" id="searchBox">
@@ -25,7 +31,7 @@
       </div>
       <div class="user-fnx" style="display: none;">
         <a href="/profile">Profile</a>
-        <a href="/listings/new">Airbnb your home</a>
+        <a href="/listings/new">StayNovaaa your home</a>
         <% if (typeof currUser==='undefined' ) { %>
           <a href="/signup">SignUp</a>
           <a href="/login">LogIn</a>

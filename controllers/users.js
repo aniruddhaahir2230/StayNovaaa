@@ -29,7 +29,7 @@ module.exports.renderLoginForm = (req, res) => {
 };
 
 module.exports.loginUser = async (req, res, next) => {
-  req.flash("success", "Welcome back to Wanderlust! ");
+  req.flash("success", "Welcome back to StayNovaaa! ");
   let redirectUrl = res.locals.redirectUrl || "/listings";
   res.redirect(redirectUrl);
 };
@@ -87,6 +87,10 @@ module.exports.updatePassword = async (req, res, next) => {
 module.exports.updateImage = async (req, res, next) => {
   try {
     let { id } = req.params;
+    if (!req.file) {
+      req.flash("error", "Please select an image to upload.");
+      return res.redirect(`/update-form/${id}`);
+    }
     let url = req.file.path;
     let filename = req.file.filename;
     let user = await User.findById(id);
@@ -111,9 +115,13 @@ module.exports.deleteAccount = async (req, res, next) => {
     await Listing.deleteMany({ owner: id });
     await Review.deleteMany({ author: id });
     await User.findByIdAndDelete(id);
-    // req.logout();
-    req.flash("success", "Your account has been successfully deleted.");
-    res.redirect("/listings");
+    req.logout((err) => {
+      if (err) {
+        return next(err);
+      }
+      req.flash("success", "Your account has been successfully deleted.");
+      res.redirect("/listings");
+    });
   } catch (e) {
     req.flash("error", e.message);
     res.redirect("/listings");

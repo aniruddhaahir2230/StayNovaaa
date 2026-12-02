@@ -1,15 +1,16 @@
 {
   "engines": {
-    "node": "v20.11.0"
+    "node": ">=20.0.0"
   },
-  "name": "airbnb-project",
+  "name": "staynovaaa-project",
   "version": "1.0.0",
   "main": "app.js",
   "scripts": {
+    "start": "node app.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
-  "author": "Rakhi singh",
+  "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
