@@ -1,7 +1,16 @@
 const Listing = require("../models/listing");
 const mbxGeocoding = require("@mapbox/mapbox-sdk/services/geocoding");
-const mapToken = process.env.MAP_TOKEN;
-const geocodingClient = mbxGeocoding({ accessToken: mapToken });
+
+function getGeocodingClient() {
+  const mapToken = process.env.MAP_TOKEN;
+  if (!mapToken) return null;
+  try {
+    return mbxGeocoding({ accessToken: mapToken });
+  } catch (err) {
+    console.warn("Invalid MAP_TOKEN:", err.message);
+    return null;
+  }
+}
 
 module.exports.index = async (req, res, next) => {
   let allListing = await Listing.find().sort({ _id: -1 });
@@ -13,15 +22,22 @@ module.exports.renderNewForm = (req, res) => {
 };
 
 module.exports.createListing = async (req, res, next) => {
-  let response = await geocodingClient
-    .forwardGeocode({
-      query: `${req.body.listing.location},${req.body.listing.country}`,
-      limit: 1,
-    })
-    .send();
-  if (!response.body.features || response.body.features.length === 0) {
-    req.flash("error", "Could not find coordinates for that location.");
-    return res.redirect("/listings/new");
+  let geometry = { type: "Point", coordinates: [77.209, 28.6139] };
+  const geocodingClient = getGeocodingClient();
+  if (geocodingClient) {
+    try {
+      let response = await geocodingClient
+        .forwardGeocode({
+          query: `${req.body.listing.location},${req.body.listing.country}`,
+          limit: 1,
+        })
+        .send();
+      if (response.body.features && response.body.features.length > 0) {
+        geometry = response.body.features[0].geometry;
+      }
+    } catch (err) {
+      console.warn("Geocoding failed:", err.message);
+    }
   }
   if (!req.file) {
     req.flash("error", "Please upload a listing image.");
@@ -32,7 +48,7 @@ module.exports.createListing = async (req, res, next) => {
   const newListing = new Listing(req.body.listing);
   newListing.owner = req.user._id;
   newListing.image = { url, filename };
-  newListing.geometry = response.body.features[0].geometry;
+  newListing.geometry = geometry;
   await newListing.save();
   req.flash("success", "New Listing Created!");
   res.redirect("/listings");
@@ -65,12 +81,6 @@ module.exports.renderEditForm = async (req, res, next) => {
 
 module.exports.updateListing = async (req, res, next) => {
   let { id } = req.params;
-  let response = await geocodingClient
-    .forwardGeocode({
-      query: `${req.body.listing.location},${req.body.listing.country}`,
-      limit: 1,
-    })
-    .send();
   let updateListing = req.body.listing;
   let listing = await Listing.findByIdAndUpdate(id, updateListing);
   if (!listing) {
@@ -78,8 +88,21 @@ module.exports.updateListing = async (req, res, next) => {
     return res.redirect("/listings");
   }
 
-  if (response.body.features && response.body.features.length > 0) {
-    listing.geometry = response.body.features[0].geometry;
+  const geocodingClient = getGeocodingClient();
+  if (geocodingClient) {
+    try {
+      let response = await geocodingClient
+        .forwardGeocode({
+          query: `${req.body.listing.location},${req.body.listing.country}`,
+          limit: 1,
+        })
+        .send();
+      if (response.body.features && response.body.features.length > 0) {
+        listing.geometry = response.body.features[0].geometry;
+      }
+    } catch (err) {
+      console.warn("Geocoding failed:", err.message);
+    }
   }
   if (typeof req.file != "undefined") {
     let url = req.file.path;
